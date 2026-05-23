@@ -1,0 +1,421 @@
+[
+    {
+        "id": "bcf35eb62141bcfa",
+        "type": "tab",
+        "label": "SecureHome Dashboard",
+        "disabled": false,
+        "info": ""
+    },
+    {
+        "id": "c7a2223809417b57",
+        "type": "mqtt in",
+        "z": "bcf35eb62141bcfa",
+        "name": "motion sensor PIR",
+        "topic": "securehome/motion/alert",
+        "qos": "0",
+        "datatype": "json",
+        "broker": "d118b1b011dc139f",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 160,
+        "y": 200,
+        "wires": [
+            [
+                "387ada2dc4a8c8b4"
+            ]
+        ]
+    },
+    {
+        "id": "cf421da26c45adad",
+        "type": "mqtt in",
+        "z": "bcf35eb62141bcfa",
+        "name": "ESP32 Status",
+        "topic": "securehome/esp32/status",
+        "qos": "0",
+        "datatype": "json",
+        "broker": "d118b1b011dc139f",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 110,
+        "y": 680,
+        "wires": [
+            [
+                "3bce0ec17dd59408",
+                "473b45a26959344b"
+            ]
+        ]
+    },
+    {
+        "id": "387ada2dc4a8c8b4",
+        "type": "function",
+        "z": "bcf35eb62141bcfa",
+        "name": "🛡️ Rate Limit + Validation",
+        "func": "// ========== RATE LIMIT ==========\nvar now = Date.now();\nvar window = flow.get('rateWindow') || { count: 0, time: now };\nif (now - window.time > 1000) {\n    window = { count: 0, time: now };\n}\nwindow.count++;\nflow.set('rateWindow', window);\nif (window.count > 10) {\n    node.warn('⚠️ RATE LIMIT: ' + window.count + ' msg/s - message ignoré');\n    return null;\n}\n// ========== VALIDATION PAYLOAD ==========\nvar p = msg.payload;\nif (typeof p !== 'object') {\n    node.warn('❌ Payload invalide - pas un objet JSON');\n    return null;\n}\nif (!p.hasOwnProperty('detected') || p.detected !== true) {\n    node.warn('❌ Champ detected manquant ou invalide');\n    return null;\n}\nif (!p.sensor || !p.device) {\n    node.warn('❌ Champs sensor/device manquants');\n    return null;\n}\nif (JSON.stringify(p).length > 500) {\n    node.warn('❌ Payload trop grand : ' + JSON.stringify(p).length + ' bytes');\n    return null;\n}\n// ========== TIMESTAMP ==========\nmsg.payload.receivedAt = new Date().toLocaleTimeString('fr-FR');\nmsg.payload.msgCount = window.count;\nreturn msg;",
+        "outputs": 1,
+        "x": 420,
+        "y": 200,
+        "wires": [
+            [
+                "60c5da217016611b"
+            ]
+        ]
+    },
+    {
+        "id": "60c5da217016611b",
+        "type": "function",
+        "z": "bcf35eb62141bcfa",
+        "name": "🚨 Détection Burst DDoS",
+        "func": "var now = Date.now();\nvar burst = flow.get('burst') || { count: 0, time: now, inBurst: false };\n\n// Reset après 5 secondes d'inactivité\nif (now - burst.time > 5000) {\n    burst = { count: 0, time: now, inBurst: false };\n}\n\nburst.count++;\nburst.time = now;\n\n// Détection de seuil\nif (burst.count > 5) {\n    burst.inBurst = true;\n    flow.set('burst', burst);\n    \n    var alertMsg = {\n        payload: {\n            alert: 'POSSIBLE_DDOS',\n            count: burst.count,\n            time: new Date().toLocaleTimeString('fr-FR')\n        }\n    };\n    node.warn('🚨 ANOMALIE DÉTECTÉE : ' + burst.count + ' msg en 5s');\n    // Sortie 1 : null = ne passe PAS dans historique normal\n    // Sortie 2 : alerte ddos\n    return [null, alertMsg];\n}\n\n// Si on est en état de burst (déjà déclenché), on bloque tout\nif (burst.inBurst) {\n    flow.set('burst', burst);\n    // Ne pas retourner de message normal\n    return [null, null];\n}\n\nflow.set('burst', burst);\n// Message normal → sortie 1 seulement\nreturn [msg, null];",
+        "outputs": 2,
+        "x": 680,
+        "y": 200,
+        "wires": [
+            [
+                "91d9685a061bacef",
+                "5db858ade2619778",
+                "8892b0cdbe1a7370",
+                "2df1b73a003fbf99"
+            ],
+            [
+                "55be48aea27b0e9a",
+                "2a91990584a52cee",
+                "37be8cf692b906b5"
+            ]
+        ]
+    },
+    {
+        "id": "55be48aea27b0e9a",
+        "type": "debug",
+        "z": "bcf35eb62141bcfa",
+        "name": "🚨 Debug DDoS Alert",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 960,
+        "y": 100,
+        "wires": []
+    },
+    {
+        "id": "2a91990584a52cee",
+        "type": "ui_toast",
+        "z": "bcf35eb62141bcfa",
+        "position": "top right",
+        "displayTime": "5",
+        "highlight": "#FF0000",
+        "sendall": true,
+        "outputs": 0,
+        "ok": "OK",
+        "cancel": "",
+        "raw": false,
+        "className": "",
+        "name": "🚨 Alerte DDoS",
+        "x": 960,
+        "y": 160,
+        "wires": []
+    },
+    {
+        "id": "37be8cf692b906b5",
+        "type": "function",
+        "z": "bcf35eb62141bcfa",
+        "name": "Historique DDoS",
+        "func": "var history = flow.get('ddosHistory') || [];\nhistory.unshift('🚨 ' + msg.payload.time + ' — ANOMALIE : ' + msg.payload.count + ' msg en 5s');\nif (history.length > 5) history.pop();\nflow.set('ddosHistory', history);\nmsg.payload = history.join('\\n');\nreturn msg;",
+        "outputs": 1,
+        "x": 960,
+        "y": 640,
+        "wires": [
+            [
+                "77f60faf9f60db9d"
+            ]
+        ]
+    },
+    {
+        "id": "77f60faf9f60db9d",
+        "type": "ui_text",
+        "z": "bcf35eb62141bcfa",
+        "group": "e3be030c3fbc1867",
+        "order": 1,
+        "width": "12",
+        "height": "4",
+        "name": "Historique Anomalies",
+        "label": "🚨 Dernières anomalies détectées",
+        "format": "<pre style='font-size:13px;line-height:1.8;color:red'>{{msg.payload}}</pre>",
+        "layout": "row-left",
+        "className": "",
+        "x": 1180,
+        "y": 640,
+        "wires": []
+    },
+    {
+        "id": "91d9685a061bacef",
+        "type": "debug",
+        "z": "bcf35eb62141bcfa",
+        "name": "Debug Motion",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 960,
+        "y": 240,
+        "wires": []
+    },
+    {
+        "id": "3bce0ec17dd59408",
+        "type": "debug",
+        "z": "bcf35eb62141bcfa",
+        "name": "Debug Status",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 400,
+        "y": 820,
+        "wires": []
+    },
+    {
+        "id": "5db858ade2619778",
+        "type": "function",
+        "z": "bcf35eb62141bcfa",
+        "name": "Compteur alertes",
+        "func": "var count = context.get('count') || 0;\ncount++;\ncontext.set('count', count);\nmsg.payload = count;\nreturn msg;",
+        "outputs": 1,
+        "x": 960,
+        "y": 320,
+        "wires": [
+            [
+                "23e59827a951b413"
+            ]
+        ]
+    },
+    {
+        "id": "8892b0cdbe1a7370",
+        "type": "function",
+        "z": "bcf35eb62141bcfa",
+        "name": "Format Historique",
+        "func": "var d = new Date();\nvar time = d.toLocaleTimeString('fr-FR');\nvar history = context.get('history') || [];\nhistory.unshift('🔴 ' + time + ' — Mouvement détecté (PIR-01)');\nif (history.length > 10) history.pop();\ncontext.set('history', history);\nmsg.payload = history.join('\\n');\nreturn msg;",
+        "outputs": 1,
+        "x": 960,
+        "y": 400,
+        "wires": [
+            [
+                "612075789b7f5d88"
+            ]
+        ]
+    },
+    {
+        "id": "2df1b73a003fbf99",
+        "type": "function",
+        "z": "bcf35eb62141bcfa",
+        "name": "Notification Toast",
+        "func": "msg.payload = '⚠️ Mouvement détecté !';\nreturn msg;",
+        "outputs": 1,
+        "x": 960,
+        "y": 480,
+        "wires": [
+            [
+                "cc957158ba6bc5b9"
+            ]
+        ]
+    },
+    {
+        "id": "473b45a26959344b",
+        "type": "function",
+        "z": "bcf35eb62141bcfa",
+        "name": "Format Status",
+        "func": "var s = msg.payload.status || 'unknown';\nmsg.payload = s === 'online' ? '🟢 Online' : '🔴 Offline';\nreturn msg;",
+        "outputs": 1,
+        "x": 400,
+        "y": 720,
+        "wires": [
+            [
+                "c9c3484a3098fd15"
+            ]
+        ]
+    },
+    {
+        "id": "23e59827a951b413",
+        "type": "ui_text",
+        "z": "bcf35eb62141bcfa",
+        "group": "group-alertes",
+        "order": 1,
+        "width": "6",
+        "height": "2",
+        "name": "Compteur",
+        "label": "🔴 Alertes aujourd'hui",
+        "format": "<h2>{{msg.payload}}</h2>",
+        "layout": "row-center",
+        "className": "",
+        "x": 1160,
+        "y": 320,
+        "wires": []
+    },
+    {
+        "id": "612075789b7f5d88",
+        "type": "ui_text",
+        "z": "bcf35eb62141bcfa",
+        "group": "group-history",
+        "order": 1,
+        "width": "12",
+        "height": "5",
+        "name": "Historique",
+        "label": "📋 Dernières détections",
+        "format": "<pre style='font-size:13px;line-height:1.8'>{{msg.payload}}</pre>",
+        "layout": "row-left",
+        "className": "",
+        "x": 1160,
+        "y": 400,
+        "wires": []
+    },
+    {
+        "id": "cc957158ba6bc5b9",
+        "type": "ui_toast",
+        "z": "bcf35eb62141bcfa",
+        "position": "top right",
+        "displayTime": "3",
+        "highlight": "#E24B4A",
+        "sendall": true,
+        "outputs": 0,
+        "ok": "OK",
+        "cancel": "",
+        "raw": false,
+        "className": "",
+        "name": "Notification Motion",
+        "x": 1160,
+        "y": 480,
+        "wires": []
+    },
+    {
+        "id": "c9c3484a3098fd15",
+        "type": "ui_text",
+        "z": "bcf35eb62141bcfa",
+        "group": "group-status",
+        "order": 1,
+        "width": "6",
+        "height": "2",
+        "name": "Statut ESP32",
+        "label": "📡 ESP32 PIR",
+        "format": "<h3>{{msg.payload}}</h3>",
+        "layout": "row-center",
+        "className": "",
+        "x": 760,
+        "y": 720,
+        "wires": []
+    },
+    {
+        "id": "d118b1b011dc139f",
+        "type": "mqtt-broker",
+        "name": "EMQX Cloud",
+        "broker": "o228e706.ala.eu-central-1.emqxsl.com",
+        "port": "8883",
+        "tls": "abb68a63d8ee83c9",
+        "clientid": "node-red-securehome",
+        "autoConnect": true,
+        "usetls": true,
+        "protocolVersion": 4,
+        "keepalive": 60,
+        "cleansession": true,
+        "autoUnsubscribe": true,
+        "birthTopic": "",
+        "birthQos": "0",
+        "birthRetain": "false",
+        "birthPayload": "",
+        "birthMsg": {},
+        "closeTopic": "",
+        "closeQos": "0",
+        "closeRetain": "false",
+        "closePayload": "",
+        "closeMsg": {},
+        "willTopic": "",
+        "willQos": "0",
+        "willRetain": "false",
+        "willPayload": "",
+        "willMsg": {},
+        "userProps": "",
+        "sessionExpiry": ""
+    },
+    {
+        "id": "e3be030c3fbc1867",
+        "type": "ui_group",
+        "name": "🚨 Anomalies Détectées",
+        "tab": "tab-securehome",
+        "order": 4,
+        "disp": true,
+        "width": "12",
+        "collapse": false
+    },
+    {
+        "id": "group-alertes",
+        "type": "ui_group",
+        "name": "Alertes",
+        "tab": "tab-securehome",
+        "order": 1,
+        "disp": true,
+        "width": "6",
+        "collapse": false
+    },
+    {
+        "id": "group-history",
+        "type": "ui_group",
+        "name": "Historique (10 dernières)",
+        "tab": "tab-securehome",
+        "order": 4,
+        "disp": true,
+        "width": "12",
+        "collapse": false
+    },
+    {
+        "id": "group-status",
+        "type": "ui_group",
+        "name": "Statut Système",
+        "tab": "tab-securehome",
+        "order": 2,
+        "disp": true,
+        "width": "6",
+        "collapse": false
+    },
+    {
+        "id": "abb68a63d8ee83c9",
+        "type": "tls-config",
+        "name": "EMQX No Verify",
+        "cert": "",
+        "key": "",
+        "ca": "",
+        "certname": "",
+        "keyname": "",
+        "caname": "",
+        "servername": "",
+        "verifyservercert": false,
+        "alpnprotocol": ""
+    },
+    {
+        "id": "tab-securehome",
+        "type": "ui_tab",
+        "name": "SecureHome IoT",
+        "icon": "dashboard",
+        "order": 1
+    },
+    {
+        "id": "50b6ed62430ce20b",
+        "type": "global-config",
+        "env": [],
+        "modules": {
+            "node-red-dashboard": "3.6.6"
+        }
+    }
+]

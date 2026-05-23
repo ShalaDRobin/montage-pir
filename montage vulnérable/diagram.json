@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "author": "SecureHome IoT - Montage 1 (No-Monitor Edition)",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "wokwi-esp32-devkit-v1",
+      "id": "esp32",
+      "top": 200,
+      "left": 100,
+      "attrs": { "env": "arduino-community" }
+    },
+    { "type": "wokwi-pir-motion-sensor", "id": "pir1", "top": 23.2, "left": 2.22, "attrs": {} },
+    {
+      "type": "wokwi-led",
+      "id": "led_red",
+      "top": 20,
+      "left": 350,
+      "attrs": { "color": "red", "label": "ALERT" }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led_green",
+      "top": 60,
+      "left": 350,
+      "attrs": { "color": "green", "label": "STATUS" }
+    },
+    { "type": "wokwi-resistor", "id": "r1", "top": 100, "left": 350, "attrs": { "value": "220" } },
+    { "type": "wokwi-resistor", "id": "r2", "top": 140, "left": 350, "attrs": { "value": "220" } }
+  ],
+  "connections": [
+    [ "esp32:GND.1", "pir1:GND", "black", [] ],
+    [ "esp32:3V3", "pir1:VCC", "red", [] ],
+    [ "esp32:D14", "pir1:OUT", "yellow", [] ],
+    [ "esp32:D2", "r1:1", "orange", [] ],
+    [ "r1:2", "led_red:A", "orange", [] ],
+    [ "led_red:C", "esp32:GND.2", "black", [] ],
+    [ "esp32:D4", "r2:1", "green", [] ],
+    [ "r2:2", "led_green:A", "green", [] ],
+    [ "led_green:C", "esp32:GND.3", "black", [] ]
+  ],
+  "dependencies": {}
+}

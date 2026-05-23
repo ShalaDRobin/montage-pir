@@ -1,0 +1,355 @@
+[
+    {
+        "id": "vuln-tab",
+        "type": "tab",
+        "label": "⚠️ VULNERABLE HiveMQ",
+        "disabled": false,
+        "info": ""
+    },
+    {
+        "id": "vuln-mqtt-motion",
+        "type": "mqtt in",
+        "z": "vuln-tab",
+        "name": "⚠️ Motion PIR (No Auth)",
+        "topic": "securehome/motion/alert",
+        "qos": "0",
+        "datatype": "auto-detect",
+        "broker": "vuln-broker",
+        "inputs": 0,
+        "x": 160,
+        "y": 200,
+        "wires": [
+            [
+                "vuln-json-motion"
+            ]
+        ]
+    },
+    {
+        "id": "vuln-mqtt-status",
+        "type": "mqtt in",
+        "z": "vuln-tab",
+        "name": "⚠️ ESP32 Status (No Auth)",
+        "topic": "securehome/esp32/status",
+        "qos": "0",
+        "datatype": "auto-detect",
+        "broker": "vuln-broker",
+        "inputs": 0,
+        "x": 160,
+        "y": 600,
+        "wires": [
+            [
+                "vuln-json-status"
+            ]
+        ]
+    },
+    {
+        "id": "vuln-json-motion",
+        "type": "json",
+        "z": "vuln-tab",
+        "name": "Parse JSON",
+        "property": "payload",
+        "action": "obj",
+        "pretty": false,
+        "x": 400,
+        "y": 200,
+        "wires": [
+            [
+                "vuln-debug-motion",
+                "vuln-counter",
+                "vuln-chart",
+                "vuln-history",
+                "vuln-toast"
+            ]
+        ]
+    },
+    {
+        "id": "vuln-json-status",
+        "type": "json",
+        "z": "vuln-tab",
+        "name": "Parse Status JSON",
+        "property": "payload",
+        "action": "obj",
+        "pretty": false,
+        "x": 400,
+        "y": 600,
+        "wires": [
+            [
+                "vuln-debug-status",
+                "vuln-func-status"
+            ]
+        ]
+    },
+    {
+        "id": "vuln-debug-motion",
+        "type": "debug",
+        "z": "vuln-tab",
+        "name": "⚠️ Debug Motion (Anyone)",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "x": 660,
+        "y": 100,
+        "wires": []
+    },
+    {
+        "id": "vuln-debug-status",
+        "type": "debug",
+        "z": "vuln-tab",
+        "name": "⚠️ Debug Status (Anyone)",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "x": 660,
+        "y": 500,
+        "wires": []
+    },
+    {
+        "id": "vuln-counter",
+        "type": "function",
+        "z": "vuln-tab",
+        "name": "Compteur alertes",
+        "func": "var count = context.get('count') || 0;\ncount++;\ncontext.set('count', count);\nmsg.payload = count;\nreturn msg;",
+        "outputs": 1,
+        "x": 660,
+        "y": 180,
+        "wires": [
+            [
+                "vuln-ui-counter"
+            ]
+        ]
+    },
+    {
+        "id": "vuln-chart",
+        "type": "function",
+        "z": "vuln-tab",
+        "name": "Format Chart",
+        "func": "msg.payload = [{ \"series\": [\"Détections\"], \"data\": [[{ \"x\": Date.now(), \"y\": 1 }]], \"labels\": [\"\"] }];\nreturn msg;",
+        "outputs": 1,
+        "x": 660,
+        "y": 260,
+        "wires": [
+            [
+                "vuln-ui-chart"
+            ]
+        ]
+    },
+    {
+        "id": "vuln-history",
+        "type": "function",
+        "z": "vuln-tab",
+        "name": "Format Historique",
+        "func": "var d = new Date();\nvar time = d.toLocaleTimeString('fr-FR');\nvar history = context.get('history') || [];\nhistory.unshift('🔴 ' + time + ' — Mouvement (source inconnue)');\nif (history.length > 10) history.pop();\ncontext.set('history', history);\nmsg.payload = history.join('\\n');\nreturn msg;",
+        "outputs": 1,
+        "x": 660,
+        "y": 340,
+        "wires": [
+            [
+                "vuln-ui-history"
+            ]
+        ]
+    },
+    {
+        "id": "vuln-toast",
+        "type": "function",
+        "z": "vuln-tab",
+        "name": "Notification Toast",
+        "func": "msg.payload = '⚠️ Mouvement reçu — source non vérifiée !';\nreturn msg;",
+        "outputs": 1,
+        "x": 660,
+        "y": 420,
+        "wires": [
+            [
+                "vuln-ui-toast"
+            ]
+        ]
+    },
+    {
+        "id": "vuln-func-status",
+        "type": "function",
+        "z": "vuln-tab",
+        "name": "Format Status",
+        "func": "var s = msg.payload.status || 'unknown';\nmsg.payload = s === 'online' ? '🟢 Online (non vérifié)' : '🔴 Offline';\nreturn msg;",
+        "outputs": 1,
+        "x": 660,
+        "y": 600,
+        "wires": [
+            [
+                "vuln-ui-status"
+            ]
+        ]
+    },
+    {
+        "id": "vuln-ui-counter",
+        "type": "ui_text",
+        "z": "vuln-tab",
+        "group": "vuln-group-alertes",
+        "order": 1,
+        "width": "6",
+        "height": "2",
+        "name": "Compteur",
+        "label": "⚠️ Messages reçus (toutes sources)",
+        "format": "<h2>{{msg.payload}}</h2>",
+        "layout": "row-center",
+        "x": 900,
+        "y": 180,
+        "wires": []
+    },
+    {
+        "id": "vuln-ui-chart",
+        "type": "ui_chart",
+        "z": "vuln-tab",
+        "name": "Graphique activité",
+        "group": "vuln-group-chart",
+        "order": 1,
+        "width": "12",
+        "height": "5",
+        "label": "⚠️ Détections toutes sources — pas de filtre",
+        "chartType": "line",
+        "legend": false,
+        "xformat": "HH:mm:ss",
+        "interpolate": "linear",
+        "nodata": "En attente...",
+        "dot": true,
+        "ymin": "0",
+        "ymax": "2",
+        "removeOlder": 1,
+        "removeOlderPoints": "100",
+        "removeOlderUnit": "3600",
+        "cutout": 0,
+        "useOneColor": true,
+        "useUTC": false,
+        "colors": [
+            "#FF6600",
+            "#FF6600",
+            "#FF6600"
+        ],
+        "outputs": 1,
+        "x": 900,
+        "y": 260,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "vuln-ui-history",
+        "type": "ui_text",
+        "z": "vuln-tab",
+        "group": "vuln-group-history",
+        "order": 1,
+        "width": "12",
+        "height": "5",
+        "name": "Historique",
+        "label": "⚠️ Derniers messages (source inconnue)",
+        "format": "<pre style='font-size:13px;line-height:1.8;color:orange'>{{msg.payload}}</pre>",
+        "layout": "row-left",
+        "x": 900,
+        "y": 340,
+        "wires": []
+    },
+    {
+        "id": "vuln-ui-toast",
+        "type": "ui_toast",
+        "z": "vuln-tab",
+        "position": "top right",
+        "displayTime": "3",
+        "highlight": "#FF6600",
+        "sendall": true,
+        "outputs": 0,
+        "ok": "OK",
+        "cancel": "",
+        "raw": false,
+        "className": "",
+        "name": "Toast Vulnerable",
+        "x": 900,
+        "y": 420,
+        "wires": []
+    },
+    {
+        "id": "vuln-ui-status",
+        "type": "ui_text",
+        "z": "vuln-tab",
+        "group": "vuln-group-status",
+        "order": 1,
+        "width": "6",
+        "height": "2",
+        "name": "Statut ESP32",
+        "label": "⚠️ ESP32 PIR (non vérifié)",
+        "format": "<h3>{{msg.payload}}</h3>",
+        "layout": "row-center",
+        "x": 900,
+        "y": 600,
+        "wires": []
+    },
+    {
+        "id": "vuln-broker",
+        "type": "mqtt-broker",
+        "name": "HiveMQ Public",
+        "broker": "broker.hivemq.com",
+        "port": "1883",
+        "clientid": "nodered-vulnerable-01",
+        "autoConnect": true,
+        "usetls": false,
+        "protocolVersion": 4,
+        "keepalive": 60,
+        "cleansession": true
+    },
+    {
+        "id": "vuln-group-alertes",
+        "type": "ui_group",
+        "name": "⚠️ Alertes (Non Sécurisé)",
+        "tab": "vuln-tab-ui",
+        "order": 1,
+        "disp": true,
+        "width": "6",
+        "collapse": false
+    },
+    {
+        "id": "vuln-group-chart",
+        "type": "ui_group",
+        "name": "⚠️ Activité (Toutes Sources)",
+        "tab": "vuln-tab-ui",
+        "order": 3,
+        "disp": true,
+        "width": "12",
+        "collapse": false
+    },
+    {
+        "id": "vuln-group-history",
+        "type": "ui_group",
+        "name": "⚠️ Historique (Non Filtré)",
+        "tab": "vuln-tab-ui",
+        "order": 4,
+        "disp": true,
+        "width": "12",
+        "collapse": false
+    },
+    {
+        "id": "vuln-group-status",
+        "type": "ui_group",
+        "name": "⚠️ Statut (Non Vérifié)",
+        "tab": "vuln-tab-ui",
+        "order": 2,
+        "disp": true,
+        "width": "6",
+        "collapse": false
+    },
+    {
+        "id": "vuln-tab-ui",
+        "type": "ui_tab",
+        "name": "⚠️ VULNERABLE",
+        "icon": "warning",
+        "order": 2
+    },
+    {
+        "id": "a4e31c270946956e",
+        "type": "global-config",
+        "env": [],
+        "modules": {
+            "node-red-dashboard": "3.6.6"
+        }
+    }
+]
